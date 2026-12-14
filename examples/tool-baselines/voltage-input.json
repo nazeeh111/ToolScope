@@ -1,0 +1,11 @@
+{
+  "format": "toolscope.probes/v1",
+  "cases": [
+    {
+      "id": "V-call-control",
+      "tool": "read_voltage",
+      "direction": "input",
+      "value": { "unit": "V" }
+    }
+  ]
+}
