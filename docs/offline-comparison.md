@@ -163,3 +163,54 @@ when reviewing it. A different case value or schema can reuse the same server
 and case IDs, so labels alone do not identify a run. The report includes no file
 paths or case values. Digests identify bytes; they do not authenticate the report
 or prove compatibility. Older v1 reports do not carry this binding.
+
+## Find changed schemas without examples
+
+A successful example can leave another changed contract unchecked. Compare the
+voltage definitions using only an input that still works. From a current
+checkout with root dependencies installed, run the following.
+
+```sh
+node scripts/probe-tool-baselines.mjs --require-coverage \
+  docs/presentation/before.json docs/presentation/after.json \
+  examples/tool-baselines/voltage-input.json
+```
+
+The call is accepted by both definitions. The command exits **2** with this
+`coverage` object in its `toolscope.probe-report/v3` response.
+
+```json
+{
+  "changed": 2,
+  "covered": 1,
+  "uncovered": [{ "tool": "read_voltage", "direction": "output" }],
+  "removed": []
+}
+```
+
+Replace the last path with `docs/presentation/probes.json`. Both directions
+now have evidence. The old millivolt input and the new warming result each
+show a regression, so the command exits **1**. Supplying examples and
+demonstrating compatibility are separate questions.
+
+- Each structurally changed `inputSchema` or `outputSchema` on a retained
+  tool counts once. Canonical key ordering avoids object-order differences.
+  Array order and edits within a schema still count.
+- Only an accepted example or a witnessed regression covers its own tool and
+  direction. A missing schema, unsupported dialect or invalid example cannot
+  supply evidence. If a tool loses its result schema, compare the definitions
+  and examine why a result can no longer be checked.
+- Removed tools are listed separately and need review. A new tool has no
+  previous callers in this comparison. Additions and changes outside the
+  schemas are visible in the structural comparator.
+- A regression always takes priority with exit **1**. Otherwise a gap,
+  removal or inconclusive case returns **2**. Exit **0** requires accepted
+  examples and no outstanding direction. Each direction can have untested
+  branches even then. The report retains `compatibilityProven: false`.
+
+The flag is optional. Without it the command keeps the v2 format and checks
+only the supplied examples. The extra fields can name previously untested or
+removed tools. Review names before sharing. Neither mode emits probe values.
+
+The input and result directions follow the [MCP tools contract](https://modelcontextprotocol.io/specification/latest/server/tools).
+The scope follows [consumer-driven contract testing](https://martinfowler.com/articles/consumerDrivenContracts.html).

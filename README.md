@@ -39,6 +39,8 @@ The command exits **1** because it witnesses two supplied regressions.
 
 The input check asks whether a new server accepts an old call. The output check asks whether an old consumer accepts a possible new result. The report records hashes and byte counts without embedding the checked values or file paths. Unsupported schemas and inconclusive cases remain visible. [Report format and limits](docs/review-a-tool-change.md).
 
+**Did the suite exercise both changes?** One accepted volt input says nothing about the new result shape. Try the [coverage check](docs/offline-comparison.md#find-changed-schemas-without-examples) to see which direction still needs an example. It runs locally against saved definitions.
+
 <a id="run-the-desktop-app"></a>
 <a id="check-a-changing-tool-interface"></a>
 

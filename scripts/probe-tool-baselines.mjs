@@ -2,12 +2,13 @@
 import { Worker } from "node:worker_threads";
 import { readJsonInput } from "./lib/baseline-input.mjs";
 import {
+  changedCoverage,
   importProbeContracts,
   parseProbeCases,
 } from "./lib/contract-probes.mjs";
 
 const usage =
-  "Usage: node scripts/probe-tool-baselines.mjs baseline.json current.json cases.json\nExit codes: 0 examples accepted, 1 witnessed regressions, 2 invalid/unknown/inconclusive.\n";
+  "Usage: node scripts/probe-tool-baselines.mjs [--require-coverage] baseline.json current.json cases.json\n--require-coverage: report changed schema directions without examples and removed tools (v3).\nExit codes: 0 examples accepted, 1 witnessed regressions, 2 invalid/unknown/inconclusive.\n";
 function evaluate(before, after, suite) {
   return new Promise((resolve, reject) => {
     const worker = new Worker(
@@ -47,6 +48,8 @@ async function main(args) {
     process.stdout.write(usage);
     return 0;
   }
+  const strict = args[0] === "--require-coverage";
+  if (strict) args = args.slice(1);
   if (args.length !== 3) {
     process.stderr.write(usage);
     return 2;
@@ -63,21 +66,25 @@ async function main(args) {
     const suite = parseProbeCases(cases.text);
     const evaluated = await evaluate(before, after, suite);
     const identity = ({ sha256, bytes }) => ({ sha256, bytes });
+    const coverage = strict
+      ? changedCoverage(before, after, evaluated.cases)
+      : null;
     const report = {
-      format: "toolscope.probe-report/v2",
+      format: strict
+        ? "toolscope.probe-report/v3"
+        : "toolscope.probe-report/v2",
       inputs: {
         before: identity(first),
         after: identity(second),
         cases: identity(cases),
       },
       ...evaluated,
+      ...(coverage && { coverage }),
     };
     process.stdout.write(JSON.stringify(report, null, 2) + "\n");
-    return report.regressions
-      ? 1
-      : report.unknown || report.invalidCases
-        ? 2
-        : 0;
+    if (report.regressions) return 1;
+    if (coverage?.uncovered.length || coverage?.removed.length) return 2;
+    return report.unknown || report.invalidCases ? 2 : 0;
   } catch (error) {
     const detail =
       error instanceof SyntaxError

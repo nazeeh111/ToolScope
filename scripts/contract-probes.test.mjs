@@ -298,7 +298,7 @@ test("case import rejects ambiguous JSON, bad IDs, nonobject inputs and excessiv
   );
 });
 
-function command(before, after, cases) {
+function command(before, after, cases, ...options) {
   const dir = mkdtempSync(join(tmpdir(), "toolscope-probes-"));
   const paths = ["before.json", "after.json", "cases.json"].map((x) =>
     join(dir, x),
@@ -311,6 +311,7 @@ function command(before, after, cases) {
     process.execPath,
     [
       fileURLToPath(new URL("./probe-tool-baselines.mjs", import.meta.url)),
+      ...options,
       ...paths,
     ],
     { encoding: "utf8", timeout: 12000 },
@@ -481,4 +482,68 @@ test("captured input text and digest remain one read when its file changes after
     captured.sha256,
     createHash("sha256").update(readFileSync(path)).digest("hex"),
   );
+});
+
+test("coverage needs a conclusive case in each changed direction", () => {
+  const before = snapshot(tool(base, outputBefore));
+  const after = snapshot(tool(required, outputAfter));
+  const accepted = item("valid", "input", { q: "not-for-the-report" });
+  const strict = (...cases) =>
+    command(before, after, suite(...cases), "--require-coverage");
+  const gap = strict(accepted);
+  assert.equal(gap.status, 2, gap.stderr);
+  const result = JSON.parse(gap.stdout);
+  assert.equal(result.format, "toolscope.probe-report/v3");
+  assert.equal(result.compatibilityProven, false);
+  assert.deepEqual(result.coverage, {
+    changed: 2,
+    covered: 1,
+    uncovered: [{ tool: "lookup", direction: "output" }],
+    removed: [],
+  });
+  assert.doesNotMatch(gap.stdout + gap.stderr, /not-for-the-report/);
+
+  const invalid = strict(accepted, item("invalid", "output", {}));
+  assert.equal(invalid.status, 2);
+  assert.deepEqual(JSON.parse(invalid.stdout).coverage, result.coverage);
+  const complete = strict(
+    accepted,
+    item("works", "output", { state: "ready" }),
+  );
+  assert.equal(complete.status, 0, complete.stderr);
+  assert.equal(JSON.parse(complete.stdout).coverage.covered, 2);
+  const regression = strict(item("gone", "input", {}));
+  assert.equal(regression.status, 1);
+  assert.equal(JSON.parse(regression.stdout).coverage.uncovered.length, 1);
+});
+
+test("coverage separates removals from additions and description changes", () => {
+  const first = tool(base);
+  const second = { ...first, name: "second" };
+  const valid = suite(item("ok", "input", {}));
+  const after = snapshot(
+    { ...first, description: "new description" },
+    { ...second, name: "added" },
+  );
+  const unchanged = command(
+    snapshot(first),
+    after,
+    valid,
+    "--require-coverage",
+  );
+  assert.equal(unchanged.status, 0, unchanged.stderr);
+  assert.deepEqual(JSON.parse(unchanged.stdout).coverage, {
+    changed: 0,
+    covered: 0,
+    uncovered: [],
+    removed: [],
+  });
+  const result = command(
+    snapshot(first, second),
+    after,
+    valid,
+    "--require-coverage",
+  );
+  assert.equal(result.status, 2);
+  assert.deepEqual(JSON.parse(result.stdout).coverage.removed, ["second"]);
 });

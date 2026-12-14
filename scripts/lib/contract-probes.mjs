@@ -179,3 +179,40 @@ export function evaluateProbeCases(before, after, suite) {
     cases,
   };
 }
+
+/** Match conclusive cases to changed schema directions on existing tools.
+ * Imported definitions are canonical, including keys in nested objects.
+ * This measures finite example coverage, not semantic compatibility.
+ */
+export function changedCoverage(before, after, cases) {
+  const tested = { input: new Set(), output: new Set() };
+  for (const item of cases) {
+    if (
+      ["accepted-example", "input-regression", "output-regression"].includes(
+        item.verdict,
+      )
+    )
+      tested[item.direction].add(item.tool);
+  }
+
+  const uncovered = [];
+  const removed = [];
+  let changed = 0;
+  for (const tool of Object.keys(before.definitions).sort()) {
+    if (!Object.hasOwn(after.definitions, tool)) {
+      removed.push(tool);
+      continue;
+    }
+    if (before.definitions[tool] === after.definitions[tool]) continue;
+    const old = JSON.parse(before.definitions[tool]);
+    const current = JSON.parse(after.definitions[tool]);
+    for (const direction of ["input", "output"]) {
+      const field = direction + "Schema";
+      if (JSON.stringify(old[field]) === JSON.stringify(current[field]))
+        continue;
+      changed++;
+      if (!tested[direction].has(tool)) uncovered.push({ tool, direction });
+    }
+  }
+  return { changed, covered: changed - uncovered.length, uncovered, removed };
+}
