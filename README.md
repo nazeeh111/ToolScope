@@ -28,6 +28,8 @@ INSPECTOR_SKIP_CLIENT_INSTALL=1 npm ci
 node scripts/probe-tool-baselines.mjs docs/presentation/before.json docs/presentation/after.json docs/presentation/probes.json
 ```
 
+Built by [Nazeeh Abdul-Hadi](https://nazeeh111.github.io/).
+
 The command exits **1** because it witnesses two supplied regressions.
 
 | Supplied example | Old schema | New schema |
