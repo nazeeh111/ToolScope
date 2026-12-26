@@ -37,6 +37,14 @@ The command exits **1** because it witnesses two supplied regressions.
 | Result `3.3 V, ready` | Accepts | Accepts |
 | Result `3.3 V, warming` | Rejects | Accepts |
 
+If your saved files are raw MCP `tools/list` responses rather than ToolScope baselines, run the bundled converter and both offline checks:
+
+```sh
+python3 examples/mcp_tools_list_regression.py
+```
+
+It exits 0 when both expected regressions are witnessed. The responses in that script are synthetic.
+
 The input check asks whether a new server accepts an old call. The output check asks whether an old consumer accepts a possible new result. The report records hashes and byte counts without embedding the checked values or file paths. Unsupported schemas and inconclusive cases remain visible. [Report format and limits](docs/review-a-tool-change.md).
 
 **Did the suite exercise both changes?** One accepted volt input says nothing about the new result shape. Try the [coverage check](docs/offline-comparison.md#find-changed-schemas-without-examples) to see which direction still needs an example. It runs locally against saved definitions.
