@@ -19,15 +19,11 @@ The `smoke:*` scripts run against the in-repo build tree, which is **not** the p
 
 ## Cutting a release
 
-The step-by-step procedure — bump on `v2/main` first, merge the milestone into
-`main`, tag `origin/main` with a bare `x.y.z`, then draft the GitHub Release —
-lives in the [`release` skill](../.claude/skills/release/SKILL.md), so there is
-exactly one copy of it. Invoke it as `/release`, or just read the file.
+This repository does not include the upstream release skill. Publication scope
+is documented in [toolscope-publication.md](./toolscope-publication.md).
 
-The short version: publishing is automated by two release-gated jobs in
-[`.github/workflows/main.yml`](../.github/workflows/main.yml), both
-`needs: [build, coverage]`, so a release cannot publish with either the build
-job or the coverage gate red.
+[`.github/workflows/main.yml`](../.github/workflows/main.yml) runs validation
+and coverage. It has no package publishing job.
 
 ## Docker
 
